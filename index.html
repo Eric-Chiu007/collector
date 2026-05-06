@@ -1,27 +1,357 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // 限制在指定的 appId 路徑下
-    match /artifacts/eric-chiu-collection/{document=**} {
-      
-      // 私有數據：只有擁有者可以讀寫
-      match /users/{userId}/{collectionName=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      
-      // 公共數據：登入者可讀，擁有者可寫（此 App 目前主要使用私有路徑）
-      match /public/data/{collectionName=**} {
-        allow read: if request.auth != null;
-        allow write: if request.auth != null;
-      }
-    }
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutDashboard, Archive, Heart, TrendingUp, Settings, Search, Plus, 
+  Clock, Grid, List, SlidersHorizontal, ChevronLeft, MoreVertical, 
+  Star, Cloud, Moon, Sun, Palette, Flame, LogOut, LogIn, Trash2, Camera
+} from 'lucide-react';
+
+// --- Firebase 相關引用 ---
+import { initializeApp } from 'firebase/app';
+import { 
+  getAuth, signInWithCustomToken, signInAnonymously, 
+  GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
+} from 'firebase/auth';
+import { 
+  getFirestore, doc, setDoc, getDoc, collection, query, 
+  onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp 
+} from 'firebase/firestore';
+
+// --- Firebase 初始化 ---
+const firebaseConfig = JSON.parse(__firebase_config);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'eric-chiu-collection';
+
+// --- 風格配置 ---
+const THEMES = {
+  modern: {
+    name: '現代簡約',
+    bg: 'bg-gray-50 text-gray-900',
+    sidebar: 'bg-white border-r border-gray-200',
+    card: 'bg-white shadow-sm border border-gray-100 hover:shadow-md',
+    primary: 'bg-blue-600 text-white',
+    accent: 'text-blue-600',
+    navItemActive: 'bg-blue-600 text-white shadow-lg shadow-blue-200',
+    navItemInactive: 'text-gray-500 hover:bg-gray-100'
+  },
+  dark: {
+    name: '暗黑模式',
+    bg: 'bg-slate-950 text-slate-100',
+    sidebar: 'bg-slate-900 border-r border-slate-800',
+    card: 'bg-slate-900 border border-slate-800 hover:border-blue-500/50 shadow-xl',
+    primary: 'bg-blue-500 text-white',
+    accent: 'text-blue-400',
+    navItemActive: 'bg-blue-500 text-white',
+    navItemInactive: 'text-slate-400 hover:bg-slate-800'
+  },
+  vintage: {
+    name: '復古紙質',
+    bg: 'bg-[#f4f1ea] text-[#433422]',
+    sidebar: 'bg-[#ebe7de] border-r border-[#dcd6c5]',
+    card: 'bg-white border-2 border-[#dcd6c5] shadow-[4px_4px_0px_0px_rgba(67,52,34,0.1)] hover:translate-y-[-2px] transition-transform',
+    primary: 'bg-[#8b5e34] text-white',
+    accent: 'text-[#8b5e34]',
+    navItemActive: 'bg-[#8b5e34] text-white',
+    navItemInactive: 'text-[#6d5b4a] hover:bg-[#dfdacc]'
+  },
+  inferno: {
+    name: '煉獄火焰',
+    bg: 'bg-black text-orange-50 bg-[radial-gradient(circle_at_50%_120%,#450a0a,black)]',
+    sidebar: 'bg-neutral-950 border-r border-red-900/30',
+    card: 'bg-neutral-900/50 backdrop-blur-md border border-red-900/40 hover:border-orange-500/60 shadow-[0_0_20px_rgba(220,38,38,0.1)] hover:shadow-[0_0_30px_rgba(234,88,12,0.2)] transition-all',
+    primary: 'bg-gradient-to-r from-red-600 to-orange-600 text-white border border-orange-400/50 shadow-[0_0_15px_rgba(234,88,12,0.4)]',
+    accent: 'text-orange-500',
+    navItemActive: 'bg-gradient-to-r from-red-900/40 to-orange-900/40 text-orange-400 border-l-4 border-orange-600',
+    navItemInactive: 'text-neutral-500 hover:text-red-400 hover:bg-red-950/20'
   }
+};
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [currentTheme, setCurrentTheme] = useState('modern');
+  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [activeCollection, setActiveCollection] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // 收藏夾數據 (Firestore)
+  const [collections, setCollections] = useState([]);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const theme = THEMES[currentTheme];
+
+  // (1) 認證邏輯
+  useEffect(() => {
+    const initAuth = async () => {
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(auth, __initial_auth_token);
+      } else {
+        await signInAnonymously(auth);
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // (2) Firestore 監聽：收藏分類
+  useEffect(() => {
+    if (!user) return;
+    const colPath = collection(db, 'artifacts', appId, 'users', user.uid, 'collections');
+    const unsubscribe = onSnapshot(colPath, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setCollections(data);
+    }, (err) => console.error("Snapshot error:", err));
+    return () => unsubscribe();
+  }, [user]);
+
+  // (3) Firestore 監聽：特定分類下的收藏品
+  useEffect(() => {
+    if (!user || !activeCollection) return;
+    const itemsPath = collection(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items');
+    const unsubscribe = onSnapshot(itemsPath, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setItems(data);
+    }, (err) => console.error("Items snapshot error:", err));
+    return () => unsubscribe();
+  }, [user, activeCollection]);
+
+  // --- 操作函數 ---
+  const handleGoogleLogin = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Login failed", error);
+    }
+  };
+
+  const handleLogout = () => signOut(auth);
+
+  const addCollection = async () => {
+    if (!user) return;
+    const title = prompt("請輸入收藏夾名稱:");
+    if (!title) return;
+    const colRef = collection(db, 'artifacts', appId, 'users', user.uid, 'collections');
+    await addDoc(colRef, {
+      title,
+      category: '未分類',
+      itemsCount: 0,
+      totalValue: 0,
+      icon: '📁',
+      color: 'bg-blue-500',
+      createdAt: serverTimestamp()
+    });
+  };
+
+  const deleteItem = async (itemId) => {
+    if (!user || !activeCollection) return;
+    const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items', itemId);
+    await deleteDoc(docRef);
+  };
+
+  // Base64 圖片處理與上傳
+  const handleAddItemWithImage = async (e) => {
+    const file = e.target.files[0];
+    if (!file || !user || !activeCollection) return;
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      const base64String = reader.result;
+      const itemName = prompt("請輸入珍藏品名稱:");
+      const price = parseInt(prompt("請輸入估計價格:", "0") || "0");
+      
+      const itemsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items');
+      await addDoc(itemsRef, {
+        name: itemName || '未命名珍藏',
+        price: price,
+        image: base64String,
+        rating: 5,
+        tags: ['新加入'],
+        status: '良好',
+        date: new Date().toLocaleDateString(),
+        createdAt: serverTimestamp()
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const openCollection = (col) => {
+    setActiveCollection(col);
+    setCurrentPage('list');
+  };
+
+  const renderStars = (rating) => {
+    return Array.from({ length: 5 }).map((_, i) => (
+      <Star 
+        key={i} 
+        size={14} 
+        className={i < rating ? (currentTheme === 'inferno' ? "fill-orange-500 text-orange-500" : "fill-yellow-400 text-yellow-400") : "text-gray-300 dark:text-gray-700"} 
+      />
+    ));
+  };
+
+  if (loading) return <div className="h-screen w-screen flex items-center justify-center bg-black text-white">載入中...</div>;
+
+  return (
+    <div className={`flex min-h-screen font-sans transition-colors duration-500 ${theme.bg}`}>
+      
+      {/* 側邊欄 */}
+      <aside className={`w-64 flex flex-col p-6 sticky top-0 h-screen ${theme.sidebar}`}>
+        <div className="flex items-center gap-3 mb-12">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg ${currentTheme === 'inferno' ? 'bg-orange-600' : 'bg-blue-600'}`}>
+            {currentTheme === 'inferno' ? <Flame size={22} className="animate-pulse" /> : <Archive size={22} />}
+          </div>
+          <h1 className={`text-xl font-bold tracking-tight ${currentTheme === 'inferno' ? 'bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-500' : ''}`}>
+            珍藏大師
+          </h1>
+        </div>
+
+        <nav className="flex-1 space-y-2">
+          <button 
+            onClick={() => setCurrentPage('dashboard')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${currentPage === 'dashboard' ? theme.navItemActive : theme.navItemInactive}`}
+          >
+            <LayoutDashboard size={20} /> 控制面板
+          </button>
+          <button className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${theme.navItemInactive}`}>
+            <Archive size={20} /> 我的收藏
+          </button>
+        </nav>
+
+        <div className="pt-6 border-t border-gray-200/20 space-y-4">
+          {/* 使用者狀態 */}
+          {user && !user.isAnonymous ? (
+            <div className="flex flex-col gap-2 p-2">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <img src={user.photoURL} className="w-8 h-8 rounded-full" alt="" />
+                <span className="text-xs font-medium truncate">{user.displayName}</span>
+              </div>
+              <button onClick={handleLogout} className="flex items-center gap-2 text-xs text-red-500 hover:underline">
+                <LogOut size={14} /> 登出
+              </button>
+            </div>
+          ) : (
+            <button onClick={handleGoogleLogin} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold ${theme.primary}`}>
+              <LogIn size={18} /> Google 登入
+            </button>
+          )}
+
+          {/* 風格切換 */}
+          <div className={`${currentTheme === 'inferno' ? 'bg-neutral-900' : 'bg-gray-100 dark:bg-slate-800'} p-1 rounded-xl flex justify-between`}>
+            {Object.keys(THEMES).map(t => (
+              <button 
+                key={t} onClick={() => setCurrentTheme(t)}
+                className={`p-2 rounded-lg transition-all ${currentTheme === t ? (currentTheme === 'inferno' ? 'bg-orange-600 text-white' : 'bg-white dark:bg-slate-600 shadow-sm') : 'text-gray-400'}`}
+              >
+                {t === 'modern' && <Sun size={16} />}
+                {t === 'dark' && <Moon size={16} />}
+                {t === 'vintage' && <Palette size={16} />}
+                {t === 'inferno' && <Flame size={16} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      {/* 主內容區 */}
+      <main className="flex-1 flex flex-col min-w-0">
+        <header className="px-8 py-6 flex items-center justify-between">
+          <div className="relative w-96 max-w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <input 
+              type="text" placeholder="搜尋收藏品..."
+              className={`w-full pl-10 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 transition-all ${
+                currentTheme === 'inferno' ? 'bg-neutral-900 border-red-900/50 text-orange-100' : 'bg-white border-gray-200'
+              }`}
+              value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-4">
+             <Cloud size={18} className={user?.isAnonymous ? "text-gray-400" : "text-green-500"} />
+          </div>
+        </header>
+
+        <div className="px-8 pb-10 flex-1">
+          {currentPage === 'dashboard' ? (
+            <div className="space-y-8 animate-in fade-in">
+              <div className="flex items-end justify-between">
+                <div>
+                  <h2 className="text-4xl font-black mb-1">您的藏寶庫</h2>
+                  <p className="text-gray-500">{user?.isAnonymous ? "訪客模式 (登入後可永久儲存)" : `歡迎回來, ${user?.displayName}`}</p>
+                </div>
+                <button onClick={addCollection} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition-all ${theme.primary}`}>
+                  <Plus size={20} /> 建立新收藏
+                </button>
+              </div>
+
+              {/* 分類卡片 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {collections.map((col) => (
+                  <div key={col.id} onClick={() => openCollection(col)} className={`group cursor-pointer rounded-3xl overflow-hidden relative ${theme.card}`}>
+                    <div className={`h-24 ${col.color || 'bg-gray-500'}`}></div>
+                    <div className="p-6">
+                      <h3 className="text-lg font-bold truncate">{col.title}</h3>
+                      <p className="text-gray-500 text-sm">{col.category}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* 列表頁面 */
+            <div className="space-y-6 animate-in slide-in-from-bottom-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <button onClick={() => setCurrentPage('dashboard')} className={`p-3 rounded-xl border ${theme.card}`}>
+                    <ChevronLeft size={20} />
+                  </button>
+                  <h2 className="text-3xl font-bold">{activeCollection?.title}</h2>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <label className={`flex items-center gap-2 px-4 py-2 rounded-xl cursor-pointer font-bold ${theme.primary}`}>
+                    <Camera size={18} /> 上傳珍藏照片
+                    <input type="file" accept="image/*" className="hidden" onChange={handleAddItemWithImage} />
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {items.map((item) => (
+                  <div key={item.id} className={`group rounded-3xl overflow-hidden relative flex flex-col ${theme.card}`}>
+                    <div className="aspect-[4/3] relative overflow-hidden bg-gray-200">
+                      {item.image ? (
+                        <img src={item.image} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-400">無照片</div>
+                      )}
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); deleteItem(item.id); }}
+                        className="absolute top-4 right-4 p-2 bg-red-500 text-white rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                    <div className="p-6">
+                      <h3 className="font-bold text-lg">{item.name}</h3>
+                      <div className="flex items-center gap-2 mb-4">{renderStars(item.rating)}</div>
+                      <div className="flex justify-between items-center border-t pt-4">
+                        <span className="text-xs text-gray-500">{item.date}</span>
+                        <span className={`text-lg font-black ${theme.accent}`}>NT$ {item.price?.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
 }
-
-### 2. 功能說明與注意事項
-* **Google 登入**：當您點擊「Google 登入」時，會跳出彈窗。登入後，App 將從匿名帳戶遷移至正式帳戶，並顯示您的頭像。
-* **Base64 圖片儲存**：為了簡化設定，我直接將圖片轉為 Base64 字串存入 Firestore 的文件欄位。請注意 Firestore 單個文件限制為 1MB，因此建議不要上傳過大的照片（此代碼適用於一般的收藏品截圖）。
-* **連線資訊**：已根據您的 `eric-chiu007.github.io` 設定內部的 `appId`，確保數據存儲在專屬路徑。
-* **Firestore 路徑**：嚴格遵循了 `/artifacts/{appId}/users/{userId}/{collectionName}` 的結構，這對於通過權限檢查至關重要。
-
-現在您可以直接點擊 **「上傳珍藏照片」**，選擇圖片並命名，它會即時儲存到您的 Firebase 資料庫中！
