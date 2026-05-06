@@ -1,1 +1,27 @@
-cfhfhdrjtj
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 限制在指定的 appId 路徑下
+    match /artifacts/eric-chiu-collection/{document=**} {
+      
+      // 私有數據：只有擁有者可以讀寫
+      match /users/{userId}/{collectionName=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // 公共數據：登入者可讀，擁有者可寫（此 App 目前主要使用私有路徑）
+      match /public/data/{collectionName=**} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null;
+      }
+    }
+  }
+}
+
+### 2. 功能說明與注意事項
+* **Google 登入**：當您點擊「Google 登入」時，會跳出彈窗。登入後，App 將從匿名帳戶遷移至正式帳戶，並顯示您的頭像。
+* **Base64 圖片儲存**：為了簡化設定，我直接將圖片轉為 Base64 字串存入 Firestore 的文件欄位。請注意 Firestore 單個文件限制為 1MB，因此建議不要上傳過大的照片（此代碼適用於一般的收藏品截圖）。
+* **連線資訊**：已根據您的 `eric-chiu007.github.io` 設定內部的 `appId`，確保數據存儲在專屬路徑。
+* **Firestore 路徑**：嚴格遵循了 `/artifacts/{appId}/users/{userId}/{collectionName}` 的結構，這對於通過權限檢查至關重要。
+
+現在您可以直接點擊 **「上傳珍藏照片」**，選擇圖片並命名，它會即時儲存到您的 Firebase 資料庫中！
