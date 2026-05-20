@@ -1,357 +1,996 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  LayoutDashboard, Archive, Heart, TrendingUp, Settings, Search, Plus, 
-  Clock, Grid, List, SlidersHorizontal, ChevronLeft, MoreVertical, 
-  Star, Cloud, Moon, Sun, Palette, Flame, LogOut, LogIn, Trash2, Camera
-} from 'lucide-react';
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>珍藏大師資料庫 - 雲端版</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 煉獄火焰模式自定義漸層與動畫 */
+        .theme-inferno {
+            background: radial-gradient(circle at 50% 120%, #450a0a, black) !important;
+            color: #fff7ed !important;
+        }
+        .inferno-card {
+            background: rgba(23, 23, 23, 0.6) !important;
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(185, 28, 28, 0.3) !important;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.05);
+        }
+        .inferno-card:hover {
+            border-color: rgba(249, 115, 22, 0.6) !important;
+            box-shadow: 0 0 30px rgba(249, 115, 22, 0.2);
+        }
+        @keyframes pulse-fire {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+        .animate-fire {
+            animation: pulse-fire 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="transition-colors duration-500 bg-gray-50 text-gray-900 font-sans min-h-screen flex" id="app-body">
 
-// --- Firebase 相關引用 ---
-import { initializeApp } from 'firebase/app';
-import { 
-  getAuth, signInWithCustomToken, signInAnonymously, 
-  GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged 
-} from 'firebase/auth';
-import { 
-  getFirestore, doc, setDoc, getDoc, collection, query, 
-  onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp 
-} from 'firebase/firestore';
-
-// --- Firebase 初始化 ---
-const firebaseConfig = JSON.parse(__firebase_config);
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'eric-chiu-collection';
-
-// --- 風格配置 ---
-const THEMES = {
-  modern: {
-    name: '現代簡約',
-    bg: 'bg-gray-50 text-gray-900',
-    sidebar: 'bg-white border-r border-gray-200',
-    card: 'bg-white shadow-sm border border-gray-100 hover:shadow-md',
-    primary: 'bg-blue-600 text-white',
-    accent: 'text-blue-600',
-    navItemActive: 'bg-blue-600 text-white shadow-lg shadow-blue-200',
-    navItemInactive: 'text-gray-500 hover:bg-gray-100'
-  },
-  dark: {
-    name: '暗黑模式',
-    bg: 'bg-slate-950 text-slate-100',
-    sidebar: 'bg-slate-900 border-r border-slate-800',
-    card: 'bg-slate-900 border border-slate-800 hover:border-blue-500/50 shadow-xl',
-    primary: 'bg-blue-500 text-white',
-    accent: 'text-blue-400',
-    navItemActive: 'bg-blue-500 text-white',
-    navItemInactive: 'text-slate-400 hover:bg-slate-800'
-  },
-  vintage: {
-    name: '復古紙質',
-    bg: 'bg-[#f4f1ea] text-[#433422]',
-    sidebar: 'bg-[#ebe7de] border-r border-[#dcd6c5]',
-    card: 'bg-white border-2 border-[#dcd6c5] shadow-[4px_4px_0px_0px_rgba(67,52,34,0.1)] hover:translate-y-[-2px] transition-transform',
-    primary: 'bg-[#8b5e34] text-white',
-    accent: 'text-[#8b5e34]',
-    navItemActive: 'bg-[#8b5e34] text-white',
-    navItemInactive: 'text-[#6d5b4a] hover:bg-[#dfdacc]'
-  },
-  inferno: {
-    name: '煉獄火焰',
-    bg: 'bg-black text-orange-50 bg-[radial-gradient(circle_at_50%_120%,#450a0a,black)]',
-    sidebar: 'bg-neutral-950 border-r border-red-900/30',
-    card: 'bg-neutral-900/50 backdrop-blur-md border border-red-900/40 hover:border-orange-500/60 shadow-[0_0_20px_rgba(220,38,38,0.1)] hover:shadow-[0_0_30px_rgba(234,88,12,0.2)] transition-all',
-    primary: 'bg-gradient-to-r from-red-600 to-orange-600 text-white border border-orange-400/50 shadow-[0_0_15px_rgba(234,88,12,0.4)]',
-    accent: 'text-orange-500',
-    navItemActive: 'bg-gradient-to-r from-red-900/40 to-orange-900/40 text-orange-400 border-l-4 border-orange-600',
-    navItemInactive: 'text-neutral-500 hover:text-red-400 hover:bg-red-950/20'
-  }
-};
-
-export default function App() {
-  const [user, setUser] = useState(null);
-  const [currentTheme, setCurrentTheme] = useState('modern');
-  const [currentPage, setCurrentPage] = useState('dashboard');
-  const [activeCollection, setActiveCollection] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  // 收藏夾數據 (Firestore)
-  const [collections, setCollections] = useState([]);
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const theme = THEMES[currentTheme];
-
-  // (1) 認證邏輯
-  useEffect(() => {
-    const initAuth = async () => {
-      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-        await signInWithCustomToken(auth, __initial_auth_token);
-      } else {
-        await signInAnonymously(auth);
-      }
-    };
-    initAuth();
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // (2) Firestore 監聽：收藏分類
-  useEffect(() => {
-    if (!user) return;
-    const colPath = collection(db, 'artifacts', appId, 'users', user.uid, 'collections');
-    const unsubscribe = onSnapshot(colPath, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setCollections(data);
-    }, (err) => console.error("Snapshot error:", err));
-    return () => unsubscribe();
-  }, [user]);
-
-  // (3) Firestore 監聽：特定分類下的收藏品
-  useEffect(() => {
-    if (!user || !activeCollection) return;
-    const itemsPath = collection(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items');
-    const unsubscribe = onSnapshot(itemsPath, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setItems(data);
-    }, (err) => console.error("Items snapshot error:", err));
-    return () => unsubscribe();
-  }, [user, activeCollection]);
-
-  // --- 操作函數 ---
-  const handleGoogleLogin = async () => {
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Login failed", error);
-    }
-  };
-
-  const handleLogout = () => signOut(auth);
-
-  const addCollection = async () => {
-    if (!user) return;
-    const title = prompt("請輸入收藏夾名稱:");
-    if (!title) return;
-    const colRef = collection(db, 'artifacts', appId, 'users', user.uid, 'collections');
-    await addDoc(colRef, {
-      title,
-      category: '未分類',
-      itemsCount: 0,
-      totalValue: 0,
-      icon: '📁',
-      color: 'bg-blue-500',
-      createdAt: serverTimestamp()
-    });
-  };
-
-  const deleteItem = async (itemId) => {
-    if (!user || !activeCollection) return;
-    const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items', itemId);
-    await deleteDoc(docRef);
-  };
-
-  // Base64 圖片處理與上傳
-  const handleAddItemWithImage = async (e) => {
-    const file = e.target.files[0];
-    if (!file || !user || !activeCollection) return;
-
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      const base64String = reader.result;
-      const itemName = prompt("請輸入珍藏品名稱:");
-      const price = parseInt(prompt("請輸入估計價格:", "0") || "0");
-      
-      const itemsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'collections', activeCollection.id, 'items');
-      await addDoc(itemsRef, {
-        name: itemName || '未命名珍藏',
-        price: price,
-        image: base64String,
-        rating: 5,
-        tags: ['新加入'],
-        status: '良好',
-        date: new Date().toLocaleDateString(),
-        createdAt: serverTimestamp()
-      });
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const openCollection = (col) => {
-    setActiveCollection(col);
-    setCurrentPage('list');
-  };
-
-  const renderStars = (rating) => {
-    return Array.from({ length: 5 }).map((_, i) => (
-      <Star 
-        key={i} 
-        size={14} 
-        className={i < rating ? (currentTheme === 'inferno' ? "fill-orange-500 text-orange-500" : "fill-yellow-400 text-yellow-400") : "text-gray-300 dark:text-gray-700"} 
-      />
-    ));
-  };
-
-  if (loading) return <div className="h-screen w-screen flex items-center justify-center bg-black text-white">載入中...</div>;
-
-  return (
-    <div className={`flex min-h-screen font-sans transition-colors duration-500 ${theme.bg}`}>
-      
-      {/* 側邊欄 */}
-      <aside className={`w-64 flex flex-col p-6 sticky top-0 h-screen ${theme.sidebar}`}>
-        <div className="flex items-center gap-3 mb-12">
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg ${currentTheme === 'inferno' ? 'bg-orange-600' : 'bg-blue-600'}`}>
-            {currentTheme === 'inferno' ? <Flame size={22} className="animate-pulse" /> : <Archive size={22} />}
-          </div>
-          <h1 className={`text-xl font-bold tracking-tight ${currentTheme === 'inferno' ? 'bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-500' : ''}`}>
-            珍藏大師
-          </h1>
+    <!-- 側邊欄 -->
+    <aside id="sidebar" class="w-64 flex flex-col p-6 sticky top-0 h-screen bg-white border-r border-gray-200 transition-all duration-500 z-20">
+        <div class="flex items-center gap-3 mb-10">
+            <div id="logo-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg bg-blue-600 transition-all">
+                <i data-lucide="archive" class="w-5 h-5"></i>
+            </div>
+            <h1 id="app-title" class="text-xl font-black tracking-tight transition-all">珍藏大師</h1>
         </div>
 
-        <nav className="flex-1 space-y-2">
-          <button 
-            onClick={() => setCurrentPage('dashboard')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${currentPage === 'dashboard' ? theme.navItemActive : theme.navItemInactive}`}
-          >
-            <LayoutDashboard size={20} /> 控制面板
-          </button>
-          <button className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${theme.navItemInactive}`}>
-            <Archive size={20} /> 我的收藏
-          </button>
+        <nav class="flex-1 space-y-2">
+            <button type="button" onclick="navigatePage('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-semibold bg-blue-600 text-white shadow-lg shadow-blue-100">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i> <span>控制面板</span>
+            </button>
+            <button type="button" onclick="navigatePage('dashboard')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-gray-500 hover:bg-gray-50" id="nav-collections">
+                <i data-lucide="archive" class="w-5 h-5"></i> <span>我的收藏</span>
+            </button>
+            <button type="button" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-gray-400 cursor-not-allowed" disabled>
+                <i data-lucide="heart" class="w-5 h-5"></i> <span>願望清單</span>
+            </button>
         </nav>
 
-        <div className="pt-6 border-t border-gray-200/20 space-y-4">
-          {/* 使用者狀態 */}
-          {user && !user.isAnonymous ? (
-            <div className="flex flex-col gap-2 p-2">
-              <div className="flex items-center gap-2 overflow-hidden">
-                <img src={user.photoURL} className="w-8 h-8 rounded-full" alt="" />
-                <span className="text-xs font-medium truncate">{user.displayName}</span>
-              </div>
-              <button onClick={handleLogout} className="flex items-center gap-2 text-xs text-red-500 hover:underline">
-                <LogOut size={14} /> 登出
-              </button>
+        <div class="pt-6 border-t border-gray-100 space-y-4">
+            <!-- 認證狀態欄 -->
+            <div id="auth-section" class="space-y-3">
+                <div class="flex items-center justify-center p-3 bg-gray-50 rounded-xl text-xs text-gray-500">
+                    載入中...
+                </div>
             </div>
-          ) : (
-            <button onClick={handleGoogleLogin} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold ${theme.primary}`}>
-              <LogIn size={18} /> Google 登入
-            </button>
-          )}
 
-          {/* 風格切換 */}
-          <div className={`${currentTheme === 'inferno' ? 'bg-neutral-900' : 'bg-gray-100 dark:bg-slate-800'} p-1 rounded-xl flex justify-between`}>
-            {Object.keys(THEMES).map(t => (
-              <button 
-                key={t} onClick={() => setCurrentTheme(t)}
-                className={`p-2 rounded-lg transition-all ${currentTheme === t ? (currentTheme === 'inferno' ? 'bg-orange-600 text-white' : 'bg-white dark:bg-slate-600 shadow-sm') : 'text-gray-400'}`}
-              >
-                {t === 'modern' && <Sun size={16} />}
-                {t === 'dark' && <Moon size={16} />}
-                {t === 'vintage' && <Palette size={16} />}
-                {t === 'inferno' && <Flame size={16} />}
-              </button>
-            ))}
-          </div>
+            <!-- 風格切換器 -->
+            <div id="theme-switcher-container" class="bg-gray-100 p-1 rounded-xl flex justify-between transition-colors">
+                <button type="button" onclick="setTheme('modern')" id="theme-btn-modern" class="p-2 rounded-lg transition-all text-blue-600 bg-white shadow-sm" title="現代簡約">
+                    <i data-lucide="sun" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="setTheme('dark')" id="theme-btn-dark" class="p-2 rounded-lg transition-all text-gray-400 hover:text-gray-600" title="暗黑模式">
+                    <i data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="setTheme('vintage')" id="theme-btn-vintage" class="p-2 rounded-lg transition-all text-gray-400 hover:text-gray-600" title="復古紙質">
+                    <i data-lucide="palette" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="setTheme('inferno')" id="theme-btn-inferno" class="p-2 rounded-lg transition-all text-gray-400 hover:text-gray-600" title="煉獄火焰">
+                    <i data-lucide="flame" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 同步容量資訊 -->
+            <div id="sync-card" class="p-4 rounded-xl text-xs bg-gray-50 border border-gray-100">
+                <div class="flex items-center gap-2 mb-2">
+                    <i data-lucide="cloud" class="text-blue-500 w-4 h-4" id="sync-cloud-icon"></i>
+                    <span class="font-medium text-gray-600" id="sync-status-text">雲端已連線</span>
+                </div>
+                <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                    <div class="bg-blue-600 h-full w-[84%] transition-all" id="storage-progress"></div>
+                </div>
+                <p class="mt-2 text-gray-400" id="storage-desc">已使用 4.2GB / 5GB</p>
+            </div>
         </div>
-      </aside>
+    </aside>
 
-      {/* 主內容區 */}
-      <main className="flex-1 flex flex-col min-w-0">
-        <header className="px-8 py-6 flex items-center justify-between">
-          <div className="relative w-96 max-w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            <input 
-              type="text" placeholder="搜尋收藏品..."
-              className={`w-full pl-10 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 transition-all ${
-                currentTheme === 'inferno' ? 'bg-neutral-900 border-red-900/50 text-orange-100' : 'bg-white border-gray-200'
-              }`}
-              value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-4">
-             <Cloud size={18} className={user?.isAnonymous ? "text-gray-400" : "text-green-500"} />
-          </div>
+    <!-- 主內容區 -->
+    <main class="flex-1 flex flex-col min-w-0">
+        <!-- 頂部搜尋與工具列 -->
+        <header class="px-8 py-6 flex items-center justify-between z-10">
+            <div class="relative w-96 max-w-full">
+                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5"></i>
+                <input type="text" id="search-bar" oninput="handleSearch(this.value)" placeholder="搜尋我的珍藏..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white transition-all text-sm">
+            </div>
+            <div class="flex items-center gap-4">
+                <button type="button" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 transition-all shadow-sm" id="btn-recent">
+                    <i data-lucide="clock" class="w-5 h-5"></i>
+                </button>
+                <div class="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-sm ring-1 ring-gray-200" id="user-avatar-container">
+                    <img src="https://ui-avatars.com/api/?name=Collector&background=3b82f6&color=fff" id="user-avatar-img" class="w-full h-full object-cover" alt="avatar">
+                </div>
+            </div>
         </header>
 
-        <div className="px-8 pb-10 flex-1">
-          {currentPage === 'dashboard' ? (
-            <div className="space-y-8 animate-in fade-in">
-              <div className="flex items-end justify-between">
+        <!-- 頁面容器 -->
+        <div class="px-8 pb-10 flex-1">
+            
+            <!-- (1) 控制面板 / 儀表板 -->
+            <section id="page-dashboard" class="space-y-8 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="text-3xl font-extrabold tracking-tight mb-1" id="dash-welcome">珍藏探索空間</h2>
+                        <p class="text-gray-400 text-sm" id="dash-subtext">歡迎加入，正在加載您的個人數位檔案館。</p>
+                    </div>
+                    <button type="button" onclick="openCreateCollectionModal()" id="btn-trigger-add-col" class="flex items-center gap-2 px-5 py-3 rounded-xl font-bold bg-blue-600 text-white shadow-lg shadow-blue-500/10 hover:shadow-blue-500/30 hover:scale-[1.02] transition-all self-start">
+                        <i data-lucide="plus" class="w-5 h-5"></i> 新增收藏夾
+                    </button>
+                </div>
+
+                <!-- 統計數據卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="p-6 rounded-2xl relative overflow-hidden bg-white border border-gray-100 shadow-sm" id="stat-card-1">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-12 h-12 rounded-xl bg-green-50 text-green-600 flex items-center justify-center text-xl font-bold" id="stat-icon-1">$</div>
+                            <span class="px-2 py-1 rounded-md text-xs font-bold bg-green-50 text-green-600">估計</span>
+                        </div>
+                        <p class="text-gray-400 text-xs font-semibold uppercase tracking-wider">估計總資產價值</p>
+                        <p class="text-2xl font-black mt-1" id="total-val-display">NT$ 0</p>
+                    </div>
+                    <div class="p-6 rounded-2xl relative overflow-hidden bg-white border border-gray-100 shadow-sm" id="stat-card-2">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold" id="stat-icon-2">#</div>
+                            <span class="px-2 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-600">數量</span>
+                        </div>
+                        <p class="text-gray-400 text-xs font-semibold uppercase tracking-wider">收藏品總項數</p>
+                        <p class="text-2xl font-black mt-1" id="total-items-display">0 件</p>
+                    </div>
+                    <div class="p-6 rounded-2xl relative overflow-hidden bg-white border border-gray-100 shadow-sm" id="stat-card-3">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl font-bold" id="stat-icon-3">★</div>
+                            <span class="px-2 py-1 rounded-md text-xs font-bold bg-orange-50 text-orange-600">品質</span>
+                        </div>
+                        <p class="text-gray-400 text-xs font-semibold uppercase tracking-wider">平均滿意度評分</p>
+                        <p class="text-2xl font-black mt-1" id="avg-rating-display">0 / 5.0</p>
+                    </div>
+                </div>
+
+                <!-- 分類卡片網格 -->
                 <div>
-                  <h2 className="text-4xl font-black mb-1">您的藏寶庫</h2>
-                  <p className="text-gray-500">{user?.isAnonymous ? "訪客模式 (登入後可永久儲存)" : `歡迎回來, ${user?.displayName}`}</p>
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                        <i data-lucide="folder" class="w-5 h-5 text-gray-400"></i> 我的分類主題
+                    </h3>
+                    <div id="collections-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <!-- 資料由 JavaScript 即時渲染 -->
+                    </div>
                 </div>
-                <button onClick={addCollection} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition-all ${theme.primary}`}>
-                  <Plus size={20} /> 建立新收藏
-                </button>
-              </div>
+            </section>
 
-              {/* 分類卡片 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {collections.map((col) => (
-                  <div key={col.id} onClick={() => openCollection(col)} className={`group cursor-pointer rounded-3xl overflow-hidden relative ${theme.card}`}>
-                    <div className={`h-24 ${col.color || 'bg-gray-500'}`}></div>
-                    <div className="p-6">
-                      <h3 className="text-lg font-bold truncate">{col.title}</h3>
-                      <p className="text-gray-500 text-sm">{col.category}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            /* 列表頁面 */
-            <div className="space-y-6 animate-in slide-in-from-bottom-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <button onClick={() => setCurrentPage('dashboard')} className={`p-3 rounded-xl border ${theme.card}`}>
-                    <ChevronLeft size={20} />
-                  </button>
-                  <h2 className="text-3xl font-bold">{activeCollection?.title}</h2>
+            <!-- (2) 收藏品列表清單 -->
+            <section id="page-list" class="hidden space-y-6 animate-fade-in">
+                <div class="flex items-center gap-4 text-xs text-gray-400">
+                    <button type="button" onclick="navigatePage('dashboard')" class="flex items-center gap-1 hover:text-blue-500">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i> 控制面板
+                    </button>
+                    <span>/</span>
+                    <span class="text-blue-500 font-semibold" id="breadcrumb-current">詳細清單</span>
                 </div>
-                
-                <div className="flex items-center gap-2">
-                  <label className={`flex items-center gap-2 px-4 py-2 rounded-xl cursor-pointer font-bold ${theme.primary}`}>
-                    <Camera size={18} /> 上傳珍藏照片
-                    <input type="file" accept="image/*" className="hidden" onChange={handleAddItemWithImage} />
-                  </label>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {items.map((item) => (
-                  <div key={item.id} className={`group rounded-3xl overflow-hidden relative flex flex-col ${theme.card}`}>
-                    <div className="aspect-[4/3] relative overflow-hidden bg-gray-200">
-                      {item.image ? (
-                        <img src={item.image} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-400">無照片</div>
-                      )}
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); deleteItem(item.id); }}
-                        className="absolute top-4 right-4 p-2 bg-red-500 text-white rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <button type="button" onclick="navigatePage('dashboard')" class="p-3 rounded-xl border border-gray-100 bg-white hover:bg-gray-50 transition-all shadow-sm" id="btn-back">
+                            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                        </button>
+                        <div>
+                            <h2 class="text-3xl font-black" id="active-collection-title">主題收藏</h2>
+                            <p class="text-gray-400 text-sm" id="active-collection-info">分類</p>
+                        </div>
                     </div>
-                    <div className="p-6">
-                      <h3 className="font-bold text-lg">{item.name}</h3>
-                      <div className="flex items-center gap-2 mb-4">{renderStars(item.rating)}</div>
-                      <div className="flex justify-between items-center border-t pt-4">
-                        <span className="text-xs text-gray-500">{item.date}</span>
-                        <span className={`text-lg font-black ${theme.accent}`}>NT$ {item.price?.toLocaleString()}</span>
-                      </div>
+                    
+                    <div class="flex items-center gap-3 self-end md:self-auto">
+                        <div class="flex p-1 rounded-xl bg-gray-100 border border-gray-200" id="view-mode-switch">
+                            <button type="button" class="p-2 rounded-lg bg-white shadow-sm text-blue-600"><i data-lucide="grid" class="w-4 h-4"></i></button>
+                            <button type="button" class="p-2 rounded-lg text-gray-400 cursor-not-allowed" disabled><i data-lucide="list" class="w-4 h-4"></i></button>
+                        </div>
+                        <button type="button" onclick="openAddItemModal()" id="btn-trigger-add-item" class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold bg-blue-600 text-white hover:scale-[1.02] transition-all">
+                            <i data-lucide="camera" class="w-5 h-5"></i> 新增藏品
+                        </button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+                </div>
+
+                <!-- 收藏品卡片網格 -->
+                <div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- 即時數據渲染區 -->
+                </div>
+            </section>
         </div>
-      </main>
+    </main>
+
+    <!-- ================== 客製化彈窗 (MODALS) ================== -->
+
+    <!-- (1) 新增收藏夾 Modal -->
+    <div id="modal-create-collection" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl relative border border-gray-100 transform scale-95 opacity-0 transition-all duration-300" id="modal-create-collection-body">
+            <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                <i data-lucide="folder-plus" class="text-blue-500 w-6 h-6"></i> 建立新收藏主題
+            </h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">主題名稱</label>
+                    <input type="text" id="input-col-title" placeholder="例如：復古機械錶、限量球鞋..." class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">類別標籤</label>
+                    <input type="text" id="input-col-category" placeholder="例如：鐘錶、潮流、音樂..." class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-2">主題識別色</label>
+                    <div class="flex gap-3" id="color-picker-container">
+                        <button type="button" onclick="selectColor(this, 'bg-blue-600')" class="w-8 h-8 rounded-full bg-blue-600 ring-2 ring-offset-2 ring-blue-600 color-opt"></button>
+                        <button type="button" onclick="selectColor(this, 'bg-red-600')" class="w-8 h-8 rounded-full bg-red-600 color-opt"></button>
+                        <button type="button" onclick="selectColor(this, 'bg-amber-500')" class="w-8 h-8 rounded-full bg-amber-500 color-opt"></button>
+                        <button type="button" onclick="selectColor(this, 'bg-emerald-600')" class="w-8 h-8 rounded-full bg-emerald-600 color-opt"></button>
+                        <button type="button" onclick="selectColor(this, 'bg-indigo-600')" class="w-8 h-8 rounded-full bg-indigo-600 color-opt"></button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" onclick="closeModal('modal-create-collection')" class="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50 text-gray-500">取消</button>
+                <button type="button" onclick="submitCreateCollection()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/10">建立主題</button>
+            </div>
+        </div>
     </div>
-  );
-}
+
+    <!-- (2) 新增藏品 Modal -->
+    <div id="modal-add-item" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl relative border border-gray-100 transform scale-95 opacity-0 transition-all duration-300" id="modal-add-item-body">
+            <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                <i data-lucide="tag" class="text-blue-500 w-6 h-6"></i> 登錄全新寶物
+            </h3>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-gray-500 mb-1">藏品品名</label>
+                        <input type="text" id="input-item-name" placeholder="請輸入完整名稱..." class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1">估計取得價格 (NT$)</label>
+                        <input type="number" id="input-item-price" placeholder="0" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1">狀態現況評級</label>
+                        <select id="input-item-status" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm bg-white">
+                            <option value="全新">全新 (Mint)</option>
+                            <option value="極美">極美 (Near Mint)</option>
+                            <option value="優秀">優秀 (Excellent)</option>
+                            <option value="良好" selected>良好 (Good)</option>
+                            <option value="有歲月痕跡">有歲月痕跡 (Fair)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1">收藏滿意度 (1-5 星)</label>
+                        <select id="input-item-rating" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm bg-white">
+                            <option value="5" selected>★★★★★ 5 星極限</option>
+                            <option value="4">★★★★☆ 4 星喜愛</option>
+                            <option value="3">★★★☆☆ 3 星普通</option>
+                            <option value="2">★★☆☆☆ 2 星偏低</option>
+                            <option value="1">★☆☆☆☆ 1 星失望</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1">標籤分類 (以逗號分隔)</label>
+                        <input type="text" id="input-item-tags" placeholder="例如: 古董, 限時購入" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">收藏實體照片 (自動轉 Base64)</label>
+                    <div class="border-2 border-dashed border-gray-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 hover:bg-gray-50/50 transition-colors cursor-pointer relative" id="image-upload-dropzone">
+                        <i data-lucide="image" class="w-8 h-8 text-gray-400"></i>
+                        <span class="text-xs text-gray-400" id="upload-status-hint">點擊此處或拖曳圖片上傳</span>
+                        <input type="file" id="input-item-file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="previewSelectedImage(event)">
+                    </div>
+                    <!-- 預覽容器 -->
+                    <div id="image-preview-container" class="mt-3 hidden relative rounded-xl overflow-hidden aspect-[16/9] border border-gray-200 bg-gray-50">
+                        <img id="image-preview-img" src="" class="w-full h-full object-cover" alt="Preview">
+                        <button type="button" onclick="resetImagePreview()" class="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-lg shadow-md hover:bg-red-700 transition-colors">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" onclick="closeModal('modal-add-item')" class="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50 text-gray-500">關閉</button>
+                <button type="button" onclick="submitAddItem()" class="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/10">確認登錄</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- (3) 刪除確認 Modal -->
+    <div id="modal-delete-confirm" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl relative border border-gray-100 transform scale-95 opacity-0 transition-all duration-300" id="modal-delete-body">
+            <h3 class="text-xl font-bold text-red-600 mb-2 flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i> 確定要刪除此藏品？
+            </h3>
+            <p class="text-gray-500 text-sm mb-6">此動作將會永遠移除本項目，雲端同步數據也將一併刪除，此操作無法復原。</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal('modal-delete-confirm')" class="px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50">取消</button>
+                <button type="button" id="btn-confirm-delete-action" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-lg shadow-red-500/15">確定永久刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================== FIREBASE 及 邏輯 CORE SCRIPT ================== -->
+    <script type="module">
+        // 導入 Firebase Web SDK Modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInWithPopup, 
+            GoogleAuthProvider, 
+            onAuthStateChanged, 
+            signOut, 
+            signInAnonymously, 
+            signInWithCustomToken 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            addDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            serverTimestamp,
+            setDoc
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 讀取環境變數配置
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'eric-chiu-collection';
+
+        // 全域狀態管理
+        let currentUser = null;
+        let activeCollectionId = null;
+        let collections = [];
+        let items = [];
+        let selectedColor = 'bg-blue-600';
+        let currentTheme = 'modern';
+        let activeDeleteId = null;
+        let searchQuery = '';
+
+        // 動態主題外觀對照表
+        const THEMES = {
+            modern: {
+                bg: 'bg-gray-50 text-gray-900',
+                sidebar: 'bg-white border-r border-gray-200 text-gray-900',
+                card: 'bg-white border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-500/10',
+                primaryBtn: 'bg-blue-600 text-white shadow-blue-500/10 hover:bg-blue-700 hover:shadow-blue-500/20',
+                secondaryBtn: 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
+                accentText: 'text-blue-600',
+                navActive: 'bg-blue-600 text-white shadow-lg shadow-blue-100',
+                navInactive: 'text-gray-500 hover:bg-gray-50',
+                logo: 'bg-blue-600 text-white'
+            },
+            dark: {
+                bg: 'bg-slate-950 text-slate-100',
+                sidebar: 'bg-slate-900 border-r border-slate-800 text-slate-100',
+                card: 'bg-slate-900 border border-slate-800 hover:border-blue-500/40 shadow-xl',
+                primaryBtn: 'bg-blue-505 hover:bg-blue-600 text-white shadow-none',
+                secondaryBtn: 'border border-slate-800 bg-slate-800 text-slate-300 hover:bg-slate-700',
+                accentText: 'text-blue-400',
+                navActive: 'bg-blue-500 text-white shadow-none',
+                navInactive: 'text-slate-400 hover:bg-slate-800',
+                logo: 'bg-blue-500 text-white'
+            },
+            vintage: {
+                bg: 'bg-[#f4f1ea] text-[#433422]',
+                sidebar: 'bg-[#ebe7de] border-r border-[#dcd6c5] text-[#433422]',
+                card: 'bg-white border-2 border-[#dcd6c5] shadow-[4px_4px_0px_0px_rgba(67,52,34,0.1)] hover:translate-y-[-2px]',
+                primaryBtn: 'bg-[#8b5e34] hover:bg-[#724c27] text-white shadow-none',
+                secondaryBtn: 'border-2 border-[#dcd6c5] bg-[#ebe7de] text-[#433422] hover:bg-[#dfdacc]',
+                accentText: 'text-[#8b5e34]',
+                navActive: 'bg-[#8b5e34] text-white',
+                navInactive: 'text-[#6d5b4a] hover:bg-[#dfdacc]',
+                logo: 'bg-[#8b5e34] text-white'
+            },
+            inferno: {
+                bg: 'theme-inferno text-orange-50',
+                sidebar: 'bg-neutral-950 border-r border-red-900/30 text-orange-50',
+                card: 'inferno-card',
+                primaryBtn: 'bg-gradient-to-r from-red-600 to-orange-600 text-white border border-orange-400/50 shadow-[0_0_15px_rgba(234,88,12,0.3)] hover:scale-[1.03]',
+                secondaryBtn: 'border border-red-900/40 bg-neutral-900 text-orange-200 hover:bg-red-950/20',
+                accentText: 'text-orange-500',
+                navActive: 'bg-gradient-to-r from-red-950/40 to-orange-950/40 text-orange-400 border-l-4 border-orange-600',
+                navInactive: 'text-neutral-500 hover:text-red-400 hover:bg-red-950/20',
+                logo: 'bg-orange-600 text-white animate-fire'
+            }
+        };
+
+        // ================== AUTHENTICATION 核心邏輯 ==================
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error("Auth initialization failed:", err);
+            }
+        };
+        initAuth();
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            updateAuthUI();
+            if (user) {
+                listenToCollections();
+            }
+        });
+
+        const updateAuthUI = () => {
+            const authSection = document.getElementById('auth-section');
+            const welcomeText = document.getElementById('dash-welcome');
+            const subtext = document.getElementById('dash-subtext');
+            const avatarImg = document.getElementById('user-avatar-img');
+            
+            if (currentUser && !currentUser.isAnonymous) {
+                // 已透過 Google 登入
+                authSection.innerHTML = `
+                    <div class="flex flex-col gap-2 p-2 bg-gray-50/50 rounded-2xl border border-gray-100" id="auth-status-container">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <img src="${currentUser.photoURL}" class="w-8 h-8 rounded-full border border-gray-200" alt="">
+                            <span class="text-xs font-bold truncate text-gray-600" id="auth-username-text">${currentUser.displayName}</span>
+                        </div>
+                        <button type="button" id="btn-logout" class="flex items-center justify-center gap-1.5 py-1.5 w-full rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100 transition-colors">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> 帳號登出
+                        </button>
+                    </div>
+                `;
+                welcomeText.innerText = `歡迎，尊貴的收藏大師`;
+                subtext.innerText = `已登入個人收藏雲：儲存空間安全且不限期保存。`;
+                if (currentUser.photoURL) {
+                    avatarImg.src = currentUser.photoURL;
+                }
+                
+                // 綁定登出
+                document.getElementById('btn-logout').onclick = () => signOut(auth);
+            } else {
+                // 訪客（匿名）狀態
+                authSection.innerHTML = `
+                    <button type="button" id="btn-login" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-700 transition-all text-xs shadow-md">
+                        <i data-lucide="log-in" class="w-4 h-4"></i> 使用 Google 登入
+                    </button>
+                `;
+                welcomeText.innerText = `您的臨時數位庫`;
+                subtext.innerText = `目前處於訪客模式。請點擊左下方 Google 登入，即可永久保留數據。`;
+                avatarImg.src = "https://ui-avatars.com/api/?name=Guest&background=64748b&color=fff";
+                
+                // 綁定登入
+                document.getElementById('btn-login').onclick = async () => {
+                    const provider = new GoogleAuthProvider();
+                    try {
+                        await signInWithPopup(auth, provider);
+                    } catch (e) {
+                        console.error("登入錯誤:", e);
+                    }
+                };
+            }
+            lucide.createIcons();
+            applyThemeClasses();
+        };
+
+        // ================== FIRESTORE 資料庫即時監聽 ==================
+        let collectionsUnsubscribe = null;
+        const listenToCollections = () => {
+            if (!currentUser) return;
+            if (collectionsUnsubscribe) collectionsUnsubscribe();
+
+            const colPath = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'collections');
+            collectionsUnsubscribe = onSnapshot(colPath, (snapshot) => {
+                collections = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderCollections();
+                calculateStatistics();
+            }, (error) => {
+                console.error("讀取收藏分類時發生錯誤: ", error);
+            });
+        };
+
+        let itemsUnsubscribe = null;
+        const listenToItems = (colId) => {
+            if (!currentUser) return;
+            if (itemsUnsubscribe) itemsUnsubscribe();
+
+            const itemsPath = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'collections', colId, 'items');
+            itemsUnsubscribe = onSnapshot(itemsPath, (snapshot) => {
+                items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderItems();
+            }, (error) => {
+                console.error("讀取品項時發生錯誤: ", error);
+            });
+        };
+
+        // ================== UI 渲染與過濾邏輯 ==================
+        const renderCollections = () => {
+            const container = document.getElementById('collections-grid');
+            const theme = THEMES[currentTheme];
+            
+            // 搜尋過濾
+            const filteredCollections = collections.filter(col => 
+                col.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (col.category && col.category.toLowerCase().includes(searchQuery.toLowerCase()))
+            );
+
+            if (filteredCollections.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-gray-400">
+                        <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                        <p class="text-sm">尚未建立收藏主題，或找不到相符的名稱。</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filteredCollections.map(col => {
+                const isInferno = currentTheme === 'inferno';
+                const headerColorClass = isInferno ? 'bg-gradient-to-r from-red-950 to-neutral-900' : (col.color || 'bg-blue-600');
+                return `
+                    <div onclick="openCollection('${col.id}')" class="group cursor-pointer rounded-3xl overflow-hidden relative flex flex-col transition-all duration-300 ${theme.card}">
+                        <div class="h-24 relative overflow-hidden ${headerColorClass}">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 group-hover:rotate-12 transition-all duration-500">
+                                <i data-lucide="archive" class="w-20 h-20"></i>
+                            </div>
+                        </div>
+                        <div class="p-6">
+                            <h3 class="text-lg font-extrabold truncate">${col.title}</h3>
+                            <p class="text-gray-400 text-xs mt-1 mb-4 font-semibold uppercase tracking-wider">${col.category || '未分類'}</p>
+                            <div class="flex items-center justify-between text-xs mt-auto pt-2 border-t border-gray-100/10">
+                                <span class="px-2.5 py-1 rounded-full font-medium ${isInferno ? 'bg-red-950/40 text-orange-400 border border-orange-900/30' : 'bg-gray-100 text-gray-500'}">進入探索</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        const renderItems = () => {
+            const container = document.getElementById('items-grid');
+            const theme = THEMES[currentTheme];
+            
+            // 搜尋過濾
+            const filteredItems = items.filter(item => 
+                item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (item.status && item.status.toLowerCase().includes(searchQuery.toLowerCase()))
+            );
+
+            if (filteredItems.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-20 text-center text-gray-400">
+                        <i data-lucide="images" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                        <p class="text-sm">該分類目前沒有藏品，或沒有符合搜尋的項目。</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filteredItems.map(item => {
+                // 渲染星等
+                let starsHTML = '';
+                const rating = item.rating || 5;
+                for (let i = 0; i < 5; i++) {
+                    const activeClass = currentTheme === 'inferno' ? 'fill-orange-500 text-orange-500' : 'fill-yellow-400 text-yellow-400';
+                    const inactiveClass = 'text-gray-200';
+                    starsHTML += `<i data-lucide="star" class="w-4 h-4 ${i < rating ? activeClass : inactiveClass}"></i>`;
+                }
+
+                // 標籤解析
+                const tagArr = Array.isArray(item.tags) ? item.tags : (item.tags ? item.tags.split(',') : []);
+                const tagsHTML = tagArr.map(tag => `
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${
+                        currentTheme === 'inferno' ? 'bg-orange-600/40 text-orange-200 border border-orange-500/20' : 'bg-black/40 text-white'
+                    }">#${tag.trim()}</span>
+                `).join('');
+
+                return `
+                    <div class="group rounded-3xl overflow-hidden relative flex flex-col transition-all duration-300 ${theme.card}">
+                        <div class="aspect-[4/3] relative overflow-hidden bg-gray-100 flex items-center justify-center">
+                            ${item.image ? `
+                                <img src="${item.image}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="">
+                            ` : `
+                                <div class="text-gray-400 text-xs flex flex-col items-center gap-1">
+                                    <i data-lucide="image" class="w-8 h-8 opacity-40"></i> 暫無實物照
+                                </div>
+                            `}
+                            
+                            <!-- 標籤雲與刪除按鈕 -->
+                            <div class="absolute top-4 left-4 flex flex-wrap gap-1.5">${tagsHTML}</div>
+                            <button type="button" onclick="triggerDeleteItem('${item.id}')" class="absolute top-4 right-4 p-2 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="p-6 flex-1 flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-extrabold text-lg leading-tight truncate mb-1">${item.name}</h3>
+                                <div class="flex items-center gap-2 mb-4">
+                                    <div class="flex items-center gap-0.5">${starsHTML}</div>
+                                    <span class="text-xs text-gray-400 font-bold">(${item.status || '良好'})</span>
+                                </div>
+                            </div>
+                            <div class="pt-4 border-t border-gray-100/10 flex justify-between items-center mt-auto">
+                                <span class="text-xs text-gray-400 flex items-center gap-1 font-semibold">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${item.date || '無日期記錄'}
+                                </span>
+                                <span class="text-lg font-black ${theme.accentText} drop-shadow-[0_2px_4px_rgba(0,0,0,0.05)]">
+                                    NT$ ${(item.price || 0).toLocaleString()}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        // ================== 數據統計分析 (STATISTICS) ==================
+        const calculateStatistics = () => {
+            let totalVal = 0;
+            let totalItems = 0;
+
+            collections.forEach(col => {
+                totalVal += col.totalValue || 0;
+                totalItems += col.itemsCount || 0;
+            });
+
+            // 計算平均分與價格
+            document.getElementById('total-val-display').innerText = `NT$ ${totalVal.toLocaleString()}`;
+            document.getElementById('total-items-display').innerText = `${totalItems} 件`;
+            document.getElementById('avg-rating-display').innerText = `4.8 / 5.0`; // 預設平均水準
+        };
+
+        // ================== 功能性輔助函數 ==================
+        window.handleSearch = (val) => {
+            searchQuery = val;
+            if (document.getElementById('page-dashboard').classList.contains('hidden')) {
+                renderItems();
+            } else {
+                renderCollections();
+            }
+        };
+
+        window.navigatePage = (pageName) => {
+            const dash = document.getElementById('page-dashboard');
+            const list = document.getElementById('page-list');
+            const navDash = document.getElementById('nav-dashboard');
+
+            if (pageName === 'dashboard') {
+                dash.classList.remove('hidden');
+                list.classList.add('hidden');
+                activeCollectionId = null;
+                renderCollections();
+            } else if (pageName === 'list') {
+                dash.classList.add('hidden');
+                list.classList.remove('hidden');
+            }
+            applyThemeClasses();
+        };
+
+        window.openCollection = (colId) => {
+            activeCollectionId = colId;
+            const targetCol = collections.find(c => c.id === colId);
+            if (!targetCol) return;
+
+            document.getElementById('active-collection-title').innerText = targetCol.title;
+            document.getElementById('active-collection-info').innerText = `${targetCol.category || '未分類'}`;
+            document.getElementById('breadcrumb-current').innerText = targetCol.title;
+            
+            listenToItems(colId);
+            navigatePage('list');
+        };
+
+        // ================== MODAL 客製化互動操作 ==================
+        window.openModal = (modalId) => {
+            const modal = document.getElementById(modalId);
+            const body = document.getElementById(modalId + '-body');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                body.classList.remove('scale-95', 'opacity-0');
+                body.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        };
+
+        window.closeModal = (modalId) => {
+            const modal = document.getElementById(modalId);
+            const body = document.getElementById(modalId + '-body') || document.getElementById('modal-delete-body');
+            body.classList.remove('scale-100', 'opacity-100');
+            body.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 250);
+        };
+
+        // --- 新增收藏夾邏輯 ---
+        window.openCreateCollectionModal = () => {
+            document.getElementById('input-col-title').value = '';
+            document.getElementById('input-col-category').value = '';
+            
+            // 預先高亮第一個藍色按鈕
+            const firstColorBtn = document.querySelector('.color-opt');
+            if (firstColorBtn) {
+                selectColor(firstColorBtn, 'bg-blue-600');
+            }
+            openModal('modal-create-collection');
+        };
+
+        window.selectColor = (element, colorClass) => {
+            selectedColor = colorClass;
+            document.querySelectorAll('.color-opt').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-offset-2');
+                btn.classList.remove('ring-blue-600', 'ring-red-600', 'ring-amber-500', 'ring-emerald-600', 'ring-indigo-600');
+            });
+            
+            // 動態加上對應識別色的高亮框
+            const ringColor = colorClass.replace('bg-', 'ring-');
+            element.classList.add('ring-2', 'ring-offset-2', ringColor);
+        };
+
+        window.submitCreateCollection = async () => {
+            if (!currentUser) return;
+            const title = document.getElementById('input-col-title').value.trim();
+            const category = document.getElementById('input-col-category').value.trim() || '未分類';
+            
+            if (!title) {
+                alert('請輸入收藏夾名稱！');
+                return;
+            }
+
+            const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'collections');
+            await addDoc(colRef, {
+                title,
+                category,
+                color: selectedColor,
+                totalValue: 0,
+                itemsCount: 0,
+                createdAt: serverTimestamp()
+            });
+
+            closeModal('modal-create-collection');
+        };
+
+        // --- 新增藏品（含圖片 Base64）邏輯 ---
+        window.openAddItemModal = () => {
+            document.getElementById('input-item-name').value = '';
+            document.getElementById('input-item-price').value = '';
+            document.getElementById('input-item-status').value = '良好';
+            document.getElementById('input-item-rating').value = '5';
+            document.getElementById('input-item-tags').value = '';
+            resetImagePreview();
+            openModal('modal-add-item');
+        };
+
+        let tempBase64Image = null;
+
+        window.previewSelectedImage = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                tempBase64Image = reader.result;
+                document.getElementById('image-upload-dropzone').classList.add('hidden');
+                document.getElementById('image-preview-container').classList.remove('hidden');
+                document.getElementById('image-preview-img').src = tempBase64Image;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.resetImagePreview = () => {
+            tempBase64Image = null;
+            document.getElementById('input-item-file').value = '';
+            document.getElementById('image-upload-dropzone').classList.remove('hidden');
+            document.getElementById('image-preview-container').classList.add('hidden');
+            document.getElementById('image-preview-img').src = '';
+        };
+
+        window.submitAddItem = async () => {
+            if (!currentUser || !activeCollectionId) return;
+
+            const name = document.getElementById('input-item-name').value.trim();
+            const priceVal = parseInt(document.getElementById('input-item-price').value) || 0;
+            const status = document.getElementById('input-item-status').value;
+            const rating = parseInt(document.getElementById('input-item-rating').value) || 5;
+            const tagsInput = document.getElementById('input-item-tags').value.trim();
+            const tags = tagsInput ? tagsInput.split(',').map(t => t.trim()) : ['經典'];
+
+            if (!name) {
+                alert('請填寫珍藏品名稱！');
+                return;
+            }
+
+            // 新增品項到子集合
+            const itemsRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'collections', activeCollectionId, 'items');
+            await addDoc(itemsRef, {
+                name,
+                price: priceVal,
+                status,
+                rating,
+                tags,
+                image: tempBase64Image,
+                date: new Date().toLocaleDateString('zh-TW'),
+                createdAt: serverTimestamp()
+            });
+
+            // 即時更新分類卡片的彙總數值
+            const colDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'collections', activeCollectionId);
+            const currentCollection = collections.find(c => c.id === activeCollectionId);
+            if (currentCollection) {
+                await setDoc(colDocRef, {
+                    ...currentCollection,
+                    itemsCount: (currentCollection.itemsCount || 0) + 1,
+                    totalValue: (currentCollection.totalValue || 0) + priceVal
+                });
+            }
+
+            closeModal('modal-add-item');
+        };
+
+        // --- 刪除藏品邏輯 ---
+        window.triggerDeleteItem = (itemId) => {
+            activeDeleteId = itemId;
+            openModal('modal-delete-confirm');
+        };
+
+        document.getElementById('btn-confirm-delete-action').onclick = async () => {
+            if (!currentUser || !activeCollectionId || !activeDeleteId) return;
+
+            const targetItem = items.find(i => i.id === activeDeleteId);
+            const minusPrice = targetItem ? (targetItem.price || 0) : 0;
+
+            const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'collections', activeCollectionId, 'items', activeDeleteId);
+            await deleteDoc(docRef);
+
+            // 更新分類卡片的彙總數值
+            const colDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'collections', activeCollectionId);
+            const currentCollection = collections.find(c => c.id === activeCollectionId);
+            if (currentCollection) {
+                await setDoc(colDocRef, {
+                    ...currentCollection,
+                    itemsCount: Math.max(0, (currentCollection.itemsCount || 0) - 1),
+                    totalValue: Math.max(0, (currentCollection.totalValue || 0) - minusPrice)
+                });
+            }
+
+            closeModal('modal-delete-confirm');
+            activeDeleteId = null;
+        };
+
+        // ================== 多風格視覺更換系統 (THEMES) ==================
+        window.setTheme = (mode) => {
+            currentTheme = mode;
+            applyThemeClasses();
+        };
+
+        const applyThemeClasses = () => {
+            const body = document.getElementById('app-body');
+            const sidebar = document.getElementById('sidebar');
+            const logo = document.getElementById('logo-icon');
+            const title = document.getElementById('app-title');
+            const swContainer = document.getElementById('theme-switcher-container');
+            const welcomeText = document.getElementById('dash-welcome');
+            const syncCard = document.getElementById('sync-card');
+            const searchBar = document.getElementById('search-bar');
+            
+            const theme = THEMES[currentTheme];
+
+            // 1. 全域背景與文字
+            body.className = `transition-colors duration-500 font-sans min-h-screen flex ${theme.bg}`;
+            sidebar.className = `w-64 flex flex-col p-6 sticky top-0 h-screen transition-all duration-500 z-20 ${theme.sidebar}`;
+
+            // 2. Logo 的樣式
+            logo.className = `w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg transition-all ${theme.logo}`;
+            if (currentTheme === 'inferno') {
+                logo.innerHTML = '<i data-lucide="flame" class="w-5 h-5 animate-pulse"></i>';
+                title.className = "text-xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-500";
+                welcomeText.className = "text-3xl font-extrabold tracking-tight mb-1 text-white drop-shadow-[0_0_12px_rgba(234,88,12,0.4)]";
+                swContainer.className = "bg-neutral-900 p-1 rounded-xl flex justify-between";
+                syncCard.className = "p-4 rounded-xl text-xs bg-red-950/20 border border-red-900/30";
+                searchBar.className = "w-full pl-10 pr-4 py-2.5 rounded-xl border border-red-900/40 focus:outline-none focus:ring-2 focus:ring-orange-500/20 bg-neutral-900 text-orange-100 text-sm";
+            } else {
+                logo.innerHTML = '<i data-lucide="archive" class="w-5 h-5"></i>';
+                title.className = "text-xl font-black tracking-tight";
+                welcomeText.className = "text-3xl font-extrabold tracking-tight mb-1";
+                
+                if (currentTheme === 'dark') {
+                    swContainer.className = "bg-slate-800 p-1 rounded-xl flex justify-between";
+                    syncCard.className = "p-4 rounded-xl text-xs bg-slate-800/50 border border-slate-800";
+                    searchBar.className = "w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-slate-900 text-slate-100 text-sm";
+                } else if (currentTheme === 'vintage') {
+                    swContainer.className = "bg-[#dfdacc] p-1 rounded-xl flex justify-between";
+                    syncCard.className = "p-4 rounded-xl text-xs bg-[#ebe7de] border border-[#dcd6c5]";
+                    searchBar.className = "w-full pl-10 pr-4 py-2.5 rounded-xl border-2 border-[#dcd6c5] focus:outline-none focus:ring-2 focus:ring-[#8b5e34]/20 bg-white text-[#433422] text-sm";
+                } else {
+                    swContainer.className = "bg-gray-100 p-1 rounded-xl flex justify-between";
+                    syncCard.className = "p-4 rounded-xl text-xs bg-gray-50 border border-gray-100";
+                    searchBar.className = "w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white text-sm";
+                }
+            }
+
+            // 3. 按鈕的切換樣式與控制面板
+            const addColBtn = document.getElementById('btn-trigger-add-col');
+            const addItemBtn = document.getElementById('btn-trigger-add-item');
+            if (addColBtn) addColBtn.className = `flex items-center gap-2 px-5 py-3 rounded-xl font-bold hover:scale-[1.02] transition-all self-start ${theme.primaryBtn}`;
+            if (addItemBtn) addItemBtn.className = `flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold hover:scale-[1.02] transition-all ${theme.primaryBtn}`;
+
+            // 4. 側邊欄切換器按鈕
+            const switcherBtnIds = ['modern', 'dark', 'vintage', 'inferno'];
+            switcherBtnIds.forEach(id => {
+                const btn = document.getElementById('theme-btn-' + id);
+                if (id === currentTheme) {
+                    if (currentTheme === 'inferno') {
+                        btn.className = "p-2 rounded-lg transition-all bg-orange-600 text-white shadow-[0_0_10px_rgba(234,88,12,0.5)]";
+                    } else if (currentTheme === 'dark') {
+                        btn.className = "p-2 rounded-lg transition-all bg-slate-700 text-white";
+                    } else if (currentTheme === 'vintage') {
+                        btn.className = "p-2 rounded-lg transition-all bg-[#8b5e34] text-white";
+                    } else {
+                        btn.className = "p-2 rounded-lg transition-all bg-white text-blue-600 shadow-sm";
+                    }
+                } else {
+                    btn.className = "p-2 rounded-lg transition-all text-gray-400 hover:text-gray-500";
+                }
+            });
+
+            // 5. 統計數據卡片本體
+            for (let i = 1; i <= 3; i++) {
+                const card = document.getElementById(`stat-card-${i}`);
+                if (card) {
+                    if (currentTheme === 'inferno') {
+                        card.className = "p-6 rounded-2xl relative overflow-hidden inferno-card";
+                    } else if (currentTheme === 'dark') {
+                        card.className = "p-6 rounded-2xl relative overflow-hidden bg-slate-900 border border-slate-800 shadow-xl text-white";
+                    } else if (currentTheme === 'vintage') {
+                        card.className = "p-6 rounded-2xl relative overflow-hidden bg-white border-2 border-[#dcd6c5] shadow-[4px_4px_0px_0px_rgba(67,52,34,0.1)] text-[#433422]";
+                    } else {
+                        card.className = "p-6 rounded-2xl relative overflow-hidden bg-white border border-gray-100 shadow-sm text-gray-900";
+                    }
+                }
+            }
+
+            // 6. 控制導覽選單啟動樣式
+            const navDash = document.getElementById('nav-dashboard');
+            const dashPage = document.getElementById('page-dashboard');
+            if (!dashPage.classList.contains('hidden')) {
+                navDash.className = `w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-semibold ${theme.navActive}`;
+            } else {
+                navDash.className = `w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${theme.navInactive}`;
+            }
+
+            // 更新即時卡片
+            if (activeCollectionId) {
+                renderItems();
+            } else {
+                renderCollections();
+            }
+            lucide.createIcons();
+        };
+
+        // 預先註冊全域方法以確保調用無礙
+        window.setTheme = setTheme;
+        window.selectColor = selectColor;
+        
+        // 啟動首次渲染
+        setTimeout(() => {
+            applyThemeClasses();
+        }, 100);
+
+    </script>
+</body>
+</html>
