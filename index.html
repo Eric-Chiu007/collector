@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>珍藏大師：CORE DB 雲端版</title>
+    <title>珍藏大師：CORE DB 煉獄火焰版</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
@@ -18,34 +18,39 @@
         
         body {
             font-family: 'ui-sans-serif', system-ui, -apple-system, sans-serif;
-            background-color: #0a0c10;
+            background-color: #0d0303;
         }
 
         .font-mono {
             font-family: 'JetBrains Mono', monospace;
         }
 
+        /* 煉獄岩漿暗紅漸層與背景網格 */
         .grid-pattern {
-            background-image: radial-gradient(#161b22 1px, transparent 1px);
-            background-size: 20px 20px;
+            background-image: 
+                radial-gradient(circle at 50% 120%, #540a0a 0%, transparent 60%),
+                radial-gradient(#260909 1px, transparent 1px);
+            background-size: 100% 100%, 20px 20px;
         }
 
         .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
         }
         .custom-scrollbar::-webkit-scrollbar-track {
-            background: #0f1218;
+            background: #0f0202;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #30363d;
+            background: #3d1414;
             border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #1f6feb;
+            background: #ea580c;
         }
 
+        /* 熔岩核芯霓虹光暈 */
         .neon-glow {
-            box-shadow: 0 0 15px rgba(31, 111, 235, 0.4);
+            box-shadow: 0 0 15px rgba(234, 88, 12, 0.5);
+            text-shadow: 0 0 8px rgba(234, 88, 12, 0.4);
         }
 
         .upload-overlay {
@@ -57,78 +62,78 @@
         }
     </style>
 </head>
-<body class="text-[#c9d1d9] grid-pattern h-screen overflow-hidden">
+<body class="text-[#fbd5d5] grid-pattern h-screen overflow-hidden">
 
     <div class="flex h-full w-full">
         <!-- 側邊欄 Sidebar -->
-        <aside class="w-72 flex-shrink-0 flex flex-col border-r-2 border-[#30363d] bg-[#0f1218] backdrop-blur-md">
+        <aside class="w-72 flex-shrink-0 flex flex-col border-r-2 border-[#541c1c]/50 bg-[#0d0303]/90 backdrop-blur-md">
             <div class="p-8 flex items-center gap-4">
-                <div class="p-2.5 rounded-lg border-2 border-blue-400/50 bg-[#1f6feb] text-white neon-glow">
-                    <i data-lucide="cpu" class="w-6 h-6 animate-pulse"></i>
+                <div class="p-2.5 rounded-lg border-2 border-orange-500/50 bg-[#dc2626] text-white neon-glow">
+                    <i data-lucide="flame" class="w-6 h-6 animate-pulse"></i>
                 </div>
                 <div>
-                    <h1 class="text-xl font-black tracking-widest text-white uppercase">CORE DB</h1>
-                    <p class="text-[10px] text-blue-400 font-mono italic underline">EVOLYS_SYSTEM_HTML</p>
+                    <h1 class="text-xl font-black tracking-widest text-white uppercase bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-500">INFERNO DB</h1>
+                    <p class="text-[10px] text-orange-400 font-mono italic underline">INFERNO_LAVA_SYSTEM</p>
                 </div>
             </div>
 
             <nav class="flex-1 px-4 space-y-1.5 mt-4">
-                <button onclick="showDashboard()" id="nav-dashboard" class="w-full flex items-center gap-4 px-5 py-3 rounded-lg border-l-4 border-blue-500 bg-blue-500/10 text-white font-bold transition-all">
-                    <i data-lucide="monitor" class="w-[18px] h-[18px]"></i>
-                    <span class="text-sm uppercase tracking-widest">中央控制台</span>
+                <button type="button" onclick="showDashboard()" id="nav-dashboard" class="w-full flex items-center gap-4 px-5 py-3 rounded-lg border-l-4 border-orange-500 bg-orange-500/10 text-white font-bold transition-all">
+                    <i data-lucide="monitor" class="w-[18px] h-[18px] text-orange-400"></i>
+                    <span class="text-sm uppercase tracking-widest text-orange-100">核心主控台</span>
                 </button>
             </nav>
 
-            <div class="p-6 border-t-2 border-[#30363d] mt-auto space-y-4">
+            <div class="p-6 border-t-2 border-[#541c1c]/30 mt-auto space-y-4">
                 <!-- 系統連線狀態狀態指示器 -->
                 <div id="connection-status" class="px-3 py-1.5 rounded-md border text-center text-xs font-mono">
-                    檢查連線中...
+                    偵測熔岩流中...
                 </div>
 
                 <!-- 登入後區塊 -->
                 <div id="user-profile" class="hidden space-y-4">
-                    <div class="flex items-center gap-3 p-2 bg-blue-500/10 rounded-lg border border-blue-500/30">
-                        <img id="user-avatar" src="" class="w-8 h-8 rounded border border-blue-400" alt="avatar">
+                    <div class="flex items-center gap-3 p-2 bg-orange-500/10 rounded-lg border border-orange-500/30">
+                        <img id="user-avatar" src="" class="w-8 h-8 rounded border border-orange-400" alt="avatar">
                         <div class="overflow-hidden">
-                            <p id="user-name" class="text-[10px] font-bold text-blue-400 truncate">收藏家</p>
-                            <p id="user-id" class="text-[8px] text-slate-500 font-mono truncate">UID</p>
+                            <p id="user-name" class="text-[10px] font-bold text-orange-400 truncate">收藏家</p>
+                            <p id="user-id" class="text-[8px] text-orange-600 font-mono truncate">UID</p>
                         </div>
-                        <button id="logout-btn" onclick="handleLogout()" class="ml-auto p-1 text-slate-400 hover:text-white">
+                        <button type="button" id="logout-btn" onclick="handleLogout()" class="ml-auto p-1 text-orange-400 hover:text-white">
                             <i data-lucide="log-out" class="w-[14px] h-[14px]"></i>
                         </button>
                     </div>
-                    <div class="p-4 rounded-xl bg-[#161b22] border-2 border-[#30363d]">
-                        <div class="flex items-center gap-3 mb-2 text-[10px] font-bold text-blue-400 uppercase tracking-widest">
-                            <i data-lucide="cloud" class="w-[14px] h-[14px]"></i> CLOUD SYNC ACTIVE
+                    <div class="p-4 rounded-xl bg-[#1a0808] border-2 border-[#541c1c]/40">
+                        <div class="flex items-center gap-3 mb-2 text-[10px] font-bold text-orange-400 uppercase tracking-widest">
+                            <i data-lucide="flame" class="w-[14px] h-[14px] text-red-500"></i> LAVA SYNC ACTIVE
                         </div>
-                        <div class="w-full h-1 bg-blue-900 rounded-full overflow-hidden">
-                            <div class="w-full h-full bg-blue-500 animate-pulse shadow-[0_0_8px_#3b82f6]"></div>
+                        <div class="w-full h-1 bg-neutral-900 rounded-full overflow-hidden">
+                            <div class="w-full h-full bg-gradient-to-r from-red-600 to-orange-500 animate-pulse shadow-[0_0_8px_#f97316]"></div>
                         </div>
                     </div>
                 </div>
                 <!-- 登入前按鈕 -->
-                <button id="login-btn" onclick="handleGoogleLogin()" class="w-full py-3 flex items-center justify-center gap-2 rounded-lg bg-white text-black font-bold uppercase tracking-widest text-xs hover:bg-blue-400 transition-all hidden">
-                    <i data-lucide="log-in" class="w-[14px] h-[14px]"></i> GOOGLE 授權登入
+                <button type="button" id="login-btn" onclick="handleGoogleLogin()" class="w-full py-3 flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-red-600 to-orange-500 text-white font-bold uppercase tracking-widest text-xs hover:from-red-500 hover:to-orange-400 shadow-[0_0_15px_rgba(234,88,12,0.3)] transition-all hidden">
+                    <i data-lucide="log-in" class="w-[14px] h-[14px]"></i> GOOGLE 授權連線
                 </button>
             </div>
         </aside>
 
         <!-- 主內容區 Main -->
         <main class="flex-1 flex flex-col overflow-hidden">
-            <header class="h-20 flex items-center justify-between px-10 border-b-2 border-[#30363d] bg-[#0f1218]">
+            <header class="h-20 flex items-center justify-between px-10 border-b-2 border-[#541c1c]/50 bg-[#0d0303]/90">
                 <div class="relative w-[450px]">
-                    <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-blue-400 w-[18px] h-[18px]"></i>
+                    <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-orange-400 w-[18px] h-[18px]"></i>
                     <input 
                         type="text" 
                         id="search-input"
-                        placeholder="搜尋雲端資料庫中的物件..."
-                        class="w-full pl-12 pr-4 py-2.5 rounded-lg bg-black/40 border-2 border-[#30363d] outline-none focus:border-blue-500 font-mono text-sm text-white transition-all"
+                        placeholder="搜尋熔岩資料庫中的珍藏..."
+                        class="w-full pl-12 pr-4 py-2.5 rounded-lg bg-black/60 border-2 border-[#541c1c]/40 outline-none focus:border-orange-500 font-mono text-sm text-orange-100 placeholder-orange-900 transition-all"
                         oninput="handleSearch(this.value)"
                     >
                 </div>
                 <div class="flex items-center gap-6">
-                    <div class="px-4 py-2 bg-blue-500/10 border border-blue-500/30 rounded text-blue-400 font-mono text-xs">
-                        NET WORTH: <span id="net-worth">$0</span>
+                    <div class="px-4 py-2 bg-orange-500/10 border border-orange-500/30 rounded text-orange-400 font-mono text-xs">
+                        NET WORTH: <span id="net-worth" class="text-orange-200 font-bold">$0</span>
                     </div>
                 </div>
             </header>
@@ -140,9 +145,9 @@
     </div>
 
     <!-- 上傳遮罩 Overlay -->
-    <div id="upload-overlay" class="upload-overlay fixed inset-0 bg-black/90 backdrop-blur-md flex-col items-center justify-center z-50">
-        <i data-lucide="zap" class="w-16 h-16 text-blue-500 animate-bounce mb-6"></i>
-        <p class="text-blue-400 font-mono animate-pulse tracking-[0.5em] text-lg uppercase">Uploading_to_Cloud</p>
+    <div id="upload-overlay" class="upload-overlay fixed inset-0 bg-black/95 backdrop-blur-md flex-col items-center justify-center z-50">
+        <i data-lucide="flame" class="w-16 h-16 text-orange-500 animate-bounce mb-6"></i>
+        <p class="text-orange-400 font-mono animate-pulse tracking-[0.5em] text-lg uppercase">Synching_to_Lava_Core</p>
     </div>
 
     <script>
@@ -158,12 +163,13 @@
         let currentView = 'dashboard';
         let activeCategory = null;
 
+        // 煉獄主題分類配置 (保留原有結構，但在視覺和細節上增強熔岩感)
         const DEFAULT_CATEGORIES = [
-            { id: 'cat1', name: '復古機械錶', type: '精密儀器', color: 'bg-cyan-500', icon: '⌚' },
-            { id: 'cat2', name: '黑膠唱片', type: '音訊媒體', color: 'bg-indigo-500', icon: '📻' },
-            { id: 'cat3', name: '稀有球鞋', type: '穿戴裝置', color: 'bg-amber-500', icon: '👟' },
-            { id: 'cat4', name: '遊戲機光碟', type: '數位軟體', color: 'bg-emerald-500', icon: '💿' },
-            { id: 'cat5', name: '世界名著', type: '紙本檔案', color: 'bg-rose-500', icon: '📖' },
+            { id: 'cat1', name: '復古機械錶', type: '精密儀器', color: 'bg-red-600', icon: '⌚' },
+            { id: 'cat2', name: '黑膠唱片', type: '音訊媒體', color: 'bg-orange-500', icon: '📻' },
+            { id: 'cat3', name: '稀有球鞋', type: '穿戴裝置', color: 'bg-yellow-600', icon: '👟' },
+            { id: 'cat4', name: '遊戲機光碟', type: '數位軟體', color: 'bg-amber-600', icon: '💿' },
+            { id: 'cat5', name: '世界名著', type: '紙本檔案', color: 'bg-rose-700', icon: '📖' },
         ];
 
         // --- 安全檢測環境變數並初始化 Firebase ---
@@ -188,8 +194,8 @@
                 db = firebase.firestore();
                 isFirebaseReady = true;
                 
-                statusEl.innerText = "ONLINE // DB ACTIVE";
-                statusEl.className = "px-3 py-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-center text-xs font-mono";
+                statusEl.innerText = "ONLINE // CORE ACTIVE";
+                statusEl.className = "px-3 py-1.5 rounded-md border border-orange-500/30 bg-orange-500/10 text-orange-400 text-center text-xs font-mono";
             } catch (err) {
                 console.error("Firebase 初始化失敗：", err);
                 setupOfflineMode("INIT_ERROR");
@@ -200,14 +206,14 @@
 
         function setupOfflineMode(reason) {
             isFirebaseReady = false;
-            statusEl.innerText = reason === "INIT_ERROR" ? "CONN_ERROR // LOCAL_MODE" : "OFFLINE // PREVIEW_MODE";
-            statusEl.className = "px-3 py-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-400 text-center text-xs font-mono";
+            statusEl.innerText = reason === "INIT_ERROR" ? "ERR // LAVA_LOCAL" : "OFFLINE // PREVIEW_LAVA";
+            statusEl.className = "px-3 py-1.5 rounded-md border border-red-500/30 bg-red-500/10 text-red-400 text-center text-xs font-mono";
             
             // 離線模擬使用者
             currentUser = {
                 uid: 'offline-user-id',
-                displayName: '離線收藏家 (Demo)',
-                photoURL: 'https://api.dicebear.com/7.x/identicon/svg?seed=offline',
+                displayName: '極熱收藏家 (Demo)',
+                photoURL: 'https://api.dicebear.com/7.x/identicon/svg?seed=lava',
                 isAnonymous: false
             };
 
@@ -253,7 +259,7 @@
             if (currentUser && (!isFirebaseReady || !currentUser.isAnonymous)) {
                 loginBtn.classList.add('hidden');
                 userProfile.classList.remove('hidden');
-                document.getElementById('user-name').innerText = currentUser.displayName || '收藏家';
+                document.getElementById('user-name').innerText = currentUser.displayName || '烈焰收藏家';
                 document.getElementById('user-id').innerText = currentUser.uid;
                 document.getElementById('user-avatar').src = currentUser.photoURL || `https://api.dicebear.com/7.x/identicon/svg?seed=${currentUser.uid}`;
             } else {
@@ -324,23 +330,23 @@
                 <div class="space-y-10">
                     <div class="flex justify-between items-end">
                         <div>
-                            <h2 class="text-4xl font-black tracking-tight text-white uppercase italic">檔案磁區</h2>
-                            <p class="text-sm text-slate-500 font-mono mt-2">已連結資料庫: ${appId}</p>
+                            <h2 class="text-4xl font-black tracking-tight text-white uppercase italic bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-orange-400 drop-shadow-[0_0_12px_rgba(239,68,68,0.3)]">岩漿儲存核</h2>
+                            <p class="text-sm text-orange-900 font-mono mt-2">熔岩磁區: ${appId}</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
                         ${DEFAULT_CATEGORIES.map(cat => {
                             const count = allItems.filter(i => i.catId === cat.id).length;
                             return `
-                                <button onclick="showList('${cat.id}')" class="group text-left rounded-xl overflow-hidden border-2 border-[#30363d] bg-[#161b22] transition-all hover:border-blue-500 hover:shadow-[0_0_20px_rgba(59,130,246,0.1)]">
-                                    <div class="h-1.5 ${cat.color}"></div>
+                                <button type="button" onclick="showList('${cat.id}')" class="group text-left rounded-xl overflow-hidden border-2 border-[#541c1c]/40 bg-[#160505] transition-all hover:border-orange-500 hover:shadow-[0_0_20px_rgba(234,88,12,0.15)]">
+                                    <div class="h-1.5 bg-gradient-to-r from-red-600 to-orange-500"></div>
                                     <div class="p-6">
                                         <div class="flex justify-between items-start mb-4">
                                             <span class="text-3xl block group-hover:scale-110 transition-transform">${cat.icon}</span>
-                                            <span class="text-xs bg-[#0f1218] px-2 py-0.5 rounded font-mono border border-[#30363d]">${count} 件</span>
+                                            <span class="text-xs bg-black/60 px-2 py-0.5 rounded font-mono border border-red-950 text-orange-400">${count} 件</span>
                                         </div>
-                                        <h3 class="font-black text-sm uppercase tracking-wider text-white">${cat.name}</h3>
-                                        <p class="text-[10px] font-mono text-slate-500">${cat.type}</p>
+                                        <h3 class="font-black text-sm uppercase tracking-wider text-orange-100 group-hover:text-orange-400 transition-colors">${cat.name}</h3>
+                                        <p class="text-[10px] font-mono text-orange-900">${cat.type}</p>
                                     </div>
                                 </button>
                             `;
@@ -356,41 +362,46 @@
             const displayItems = filteredItems.filter(i => i.name.toLowerCase().includes(searchVal));
 
             container.innerHTML = `
-                <div class="space-y-8">
+                <div class="space-y-8 animate-fade-in">
                     <div class="flex items-center justify-between">
-                        <button onclick="showDashboard()" class="flex items-center gap-2 text-slate-500 hover:text-blue-400 transition-all font-bold uppercase text-xs tracking-widest">
-                            <i data-lucide="chevron-left" class="w-5 h-5"></i> 返回控制中心
+                        <button type="button" onclick="showDashboard()" class="flex items-center gap-2 text-orange-900 hover:text-orange-400 transition-all font-bold uppercase text-xs tracking-widest">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i> 返回核心區
                         </button>
                         <div class="flex gap-4">
-                            <label class="cursor-pointer flex items-center gap-2 px-6 py-3 rounded-lg bg-emerald-600 text-white font-bold uppercase tracking-widest text-xs hover:bg-emerald-500 transition-all shadow-lg shadow-emerald-900/20">
-                                <i data-lucide="camera" class="w-4 h-4"></i> 上傳物件照片 (BASE64)
+                            <label class="cursor-pointer flex items-center gap-2 px-6 py-3 rounded-lg bg-gradient-to-r from-red-700 to-orange-600 text-white font-bold uppercase tracking-widest text-xs hover:from-red-600 hover:to-orange-500 transition-all shadow-lg shadow-orange-950/40">
+                                <i data-lucide="camera" class="w-4 h-4"></i> 上傳珍藏 (BASE64)
                                 <input type="file" class="hidden" accept="image/*" onchange="handleFileUpload(event)">
                             </label>
-                            <button onclick="addItem(null)" class="flex items-center gap-2 px-6 py-3 rounded-lg bg-[#1f6feb] text-white font-bold uppercase tracking-widest text-xs shadow-[0_0_15px_rgba(31,111,235,0.4)]">
+                            <button type="button" onclick="addItem(null)" class="flex items-center gap-2 px-6 py-3 rounded-lg bg-orange-600 text-white font-bold uppercase tracking-widest text-xs shadow-[0_0_15px_rgba(234,88,12,0.4)] hover:bg-orange-500 transition-all">
                                 <i data-lucide="plus" class="w-4 h-4"></i> 新增文字記錄
                             </button>
                         </div>
                     </div>
 
-                    <div class="border-l-4 border-blue-500 pl-6">
+                    <div class="border-l-4 border-orange-500 pl-6">
                         <h2 class="text-3xl font-black text-white italic uppercase tracking-tighter">
-                            ${activeCategory.name} <span class="text-slate-600 text-xl font-light font-mono ml-2">// ${displayItems.length} ENTRIES</span>
+                            ${activeCategory.name} <span class="text-orange-900 text-xl font-light font-mono ml-2">// ${displayItems.length} SEC_ENTRIES</span>
                         </h2>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
                         ${displayItems.map(item => `
-                            <div class="group rounded-2xl overflow-hidden border-2 border-[#30363d] bg-[#161b22] transition-all hover:border-blue-500">
-                                <div class="aspect-square bg-black/50 flex items-center justify-center overflow-hidden border-b border-[#30363d]">
-                                    ${item.img ? `<img src="${item.img}" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-all">` : `<i data-lucide="disc" class="w-12 h-12 text-slate-800 animate-pulse"></i>`}
+                            <div class="group rounded-2xl overflow-hidden border-2 border-[#541c1c]/40 bg-[#160505] transition-all hover:border-orange-500">
+                                <div class="aspect-square bg-black/60 flex items-center justify-center overflow-hidden border-b border-[#541c1c]/30">
+                                    ${item.img ? `<img src="${item.img}" class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-all">` : `<i data-lucide="flame" class="w-12 h-12 text-red-950 animate-pulse"></i>`}
                                 </div>
                                 <div class="p-6">
                                     <div class="flex justify-between items-start mb-3">
-                                        <h4 class="font-black text-sm text-white truncate pr-2 uppercase">${item.name}</h4>
-                                        <span class="text-blue-400 font-mono text-xs tracking-tighter">$${(item.price || 0).toLocaleString()}</span>
+                                        <h4 class="font-black text-sm text-orange-100 truncate pr-2 uppercase">${item.name}</h4>
+                                        <span class="text-orange-400 font-mono text-xs tracking-tighter font-bold">$${(item.price || 0).toLocaleString()}</span>
                                     </div>
-                                    <div class="flex items-center gap-2 font-mono text-[10px] text-slate-500">
-                                        <i data-lucide="calendar" class="w-3 h-3"></i> ${item.date}
+                                    <div class="flex items-center justify-between mt-4">
+                                        <div class="flex items-center gap-2 font-mono text-[10px] text-orange-900">
+                                            <i data-lucide="calendar" class="w-3 h-3"></i> ${item.date}
+                                        </div>
+                                        <button type="button" onclick="deleteItem('${item.id}')" class="text-red-900 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -405,14 +416,14 @@
         function showDashboard() {
             currentView = 'dashboard';
             activeCategory = null;
-            document.getElementById('nav-dashboard').classList.add('bg-blue-500/10', 'border-blue-500', 'text-white');
+            document.getElementById('nav-dashboard').classList.add('bg-orange-500/10', 'border-orange-500', 'text-white');
             renderContent();
         }
 
         function showList(catId) {
             currentView = 'list';
             activeCategory = DEFAULT_CATEGORIES.find(c => c.id === catId);
-            document.getElementById('nav-dashboard').classList.remove('bg-blue-500/10', 'border-blue-500', 'text-white');
+            document.getElementById('nav-dashboard').classList.remove('bg-orange-500/10', 'border-orange-500', 'text-white');
             renderContent();
         }
 
@@ -434,7 +445,7 @@
             overlay.classList.add('active');
 
             const searchInput = document.getElementById('search-input');
-            const itemName = searchInput.value.trim() || `新收藏 #${allItems.length + 1}`;
+            const itemName = searchInput.value.trim() || `新熔岩收藏 #${allItems.length + 1}`;
 
             const newItemData = {
                 catId: activeCategory.id,
@@ -452,7 +463,7 @@
                     await db.collection(path).add(newItemData);
                     searchInput.value = '';
                 } catch (err) {
-                    console.error("雲端存檔失敗", err);
+                    console.error("雲端熔岩存檔失敗", err);
                 } finally {
                     overlay.classList.remove('active');
                 }
@@ -466,6 +477,22 @@
                     renderContent();
                     updateStats();
                 }, 800);
+            }
+        }
+
+        async function deleteItem(itemId) {
+            if (!confirm('確認要將此寶物移出岩漿存檔？')) return;
+            if (isFirebaseReady && db && currentUser) {
+                try {
+                    const path = `artifacts/${appId}/users/${currentUser.uid}/items/${itemId}`;
+                    await db.doc(path).delete();
+                } catch (err) {
+                    console.error("雲端刪除失敗", err);
+                }
+            } else {
+                allItems = allItems.filter(i => i.id !== itemId);
+                renderContent();
+                updateStats();
             }
         }
 
